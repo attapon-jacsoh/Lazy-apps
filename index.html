@@ -20,10 +20,7 @@
     <script src="https://unpkg.com/lucide@latest"></script>
 
     <style>
-        body {
-            font-family: 'Prompt', sans-serif;
-            background-color: #f3f4f6;
-        }
+        body { font-family: 'Prompt', sans-serif; background-color: #f3f4f6; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         
@@ -249,7 +246,7 @@
             firebaseConfig = JSON.parse(__firebase_config);
         } else {
             // 2. Fallback for GitHub Pages / Production
-            // TODO: PASTE YOUR FIREBASE CONFIG HERE
+            // Using the user provided config
             firebaseConfig = {
                 apiKey: "AIzaSyDduDMq-DygGpczmFwOOBpVLrEU9z4vxoE",
                 authDomain: "lazy-app-6397e.firebaseapp.com",
@@ -360,6 +357,7 @@
             });
         }
 
+        // --- Window Handlers (Filling missing parts) ---
         window.handleAddApp = async function(e) {
             e.preventDefault();
             if(!db || !currentUser) return;
@@ -367,4 +365,102 @@
             const btnText = document.getElementById('add-btn-text');
             const loader = document.getElementById('add-loader');
             
-            const name = document.getEleme
+            const name = document.getElementById('app-name').value;
+            const desc = document.getElementById('app-desc').value;
+            const category = document.getElementById('app-category').value;
+            const icon = document.getElementById('app-icon').value || 'box';
+
+            btnText.classList.add('hidden');
+            loader.classList.remove('hidden');
+
+            try {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'apps'), {
+                    name, desc, category, icon,
+                    createdAt: serverTimestamp(),
+                    createdBy: currentUser.uid
+                });
+                e.target.reset();
+                toggleModal();
+            } catch (err) {
+                console.error("Add failed", err);
+                alert("Failed to add app: " + err.message);
+            } finally {
+                btnText.classList.remove('hidden');
+                loader.classList.add('hidden');
+            }
+        }
+
+        window.isLoginMode = true;
+        
+        window.toggleAuthMode = function() {
+            window.isLoginMode = !window.isLoginMode;
+            const title = document.querySelector('#login-screen h1');
+            const btnText = document.getElementById('auth-btn-text');
+            const toggleText = document.getElementById('toggle-text');
+            const toggleBtnText = document.getElementById('toggle-btn-text');
+            
+            if (window.isLoginMode) {
+                title.innerText = "ยินดีต้อนรับ";
+                btnText.innerText = "เข้าสู่ระบบ";
+                toggleText.innerText = "ยังไม่มีบัญชีใช่ไหม?";
+                toggleBtnText.innerText = "ลงทะเบียน";
+            } else {
+                title.innerText = "สร้างบัญชีใหม่";
+                btnText.innerText = "ลงทะเบียน";
+                toggleText.innerText = "มีบัญชีอยู่แล้ว?";
+                toggleBtnText.innerText = "เข้าสู่ระบบ";
+            }
+        }
+
+        window.handleAuth = async function(e) {
+            e.preventDefault();
+            if(!auth) return;
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const errDiv = document.getElementById('auth-error');
+            const btn = document.getElementById('auth-btn');
+            
+            if(password.length < 6) {
+                errDiv.innerText = "รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร";
+                errDiv.classList.remove('hidden');
+                return;
+            }
+
+            try {
+                btn.disabled = true;
+                if (window.isLoginMode) {
+                    await signInWithEmailAndPassword(auth, email, password);
+                } else {
+                    await createUserWithEmailAndPassword(auth, email, password);
+                }
+            } catch (error) {
+                errDiv.innerText = error.message;
+                errDiv.classList.remove('hidden');
+                btn.disabled = false;
+            }
+        }
+
+        window.handleLogout = () => auth && signOut(auth);
+
+        window.toggleSidebar = () => {
+             const sb = document.getElementById('sidebar');
+             sb.classList.toggle('-translate-x-full');
+        }
+
+        window.toggleModal = () => {
+            const modal = document.getElementById('add-app-modal');
+            modal.classList.toggle('hidden');
+        }
+        
+        // Close modal when clicking outside
+        const modal = document.getElementById('add-app-modal');
+        if(modal) {
+            modal.addEventListener('click', (e) => {
+                if(e.target === modal) toggleModal();
+            });
+        }
+
+        lucide.createIcons();
+    </script>
+</body>
+</html>
