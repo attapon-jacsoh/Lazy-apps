@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
-    <!-- Tailwind CSS -->
+    <!-- Tailwind CSS (Play CDN - Great for prototyping, slower on init) -->
     <script src="https://cdn.tailwindcss.com"></script>
     
     <!-- Chart.js -->
@@ -35,6 +35,344 @@
             border: 3px solid #f3f3f3;
             border-radius: 50%;
             border-top: 3px solid #3b82f6;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Preloader Styles */
+        #global-loader {
+            position: fixed;
+            inset: 0;
+            background: #0f172a;
+            z-index: 9999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.5s ease-out, visibility 0.5s;
+        }
+        #global-loader.fade-out {
+            opacity: 0;
+            visibility: hidden;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased h-screen flex overflow-hidden bg-slate-50">
+
+    <!-- ================= GLOBAL PRELOADER ================= -->
+    <div id="global-loader">
+        <div class="text-center">
+            <div class="relative w-16 h-16 mx-auto mb-4">
+                <div class="absolute inset-0 rounded-full border-4 border-slate-700"></div>
+                <div class="absolute inset-0 rounded-full border-4 border-blue-500 border-t-transparent animate-spin"></div>
+            </div>
+            <h2 class="text-white text-lg font-bold tracking-wider">กำลังโหลดระบบ...</h2>
+            <p class="text-slate-400 text-xs mt-2">Connecting to Nexus Server</p>
+        </div>
+    </div>
+
+    <!-- ================= LOGIN SCREEN ================= -->
+    <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900 bg-opacity-100 transition-opacity duration-500 hidden">
+        <div class="absolute inset-0 overflow-hidden">
+            <div class="absolute -top-[20%] -left-[10%] w-[50%] h-[50%] rounded-full bg-blue-600 blur-[100px] opacity-20 animate-pulse"></div>
+            <div class="absolute top-[40%] -right-[10%] w-[40%] h-[40%] rounded-full bg-purple-600 blur-[100px] opacity-20 animate-pulse"></div>
+        </div>
+
+        <div class="bg-white/10 backdrop-blur-lg border border-white/20 p-8 rounded-2xl shadow-2xl w-full max-w-md relative z-10 mx-4">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-xl bg-blue-600 text-white mb-4 shadow-lg shadow-blue-500/30">
+                    <i data-lucide="rocket" class="w-8 h-8"></i>
+                </div>
+                <h1 class="text-3xl font-bold text-white mb-1">ยินดีต้อนรับ</h1>
+                <p class="text-slate-400 text-sm">NEXUS ENTERPRISE PORTAL</p>
+            </div>
+
+            <form id="auth-form" class="space-y-4" onsubmit="handleAuth(event)">
+                <div>
+                    <label class="block text-slate-300 text-sm font-medium mb-1">อีเมล</label>
+                    <input type="email" id="email" required class="w-full bg-slate-800/50 border border-slate-700 text-white text-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-500" placeholder="name@company.com">
+                </div>
+                <div>
+                    <label class="block text-slate-300 text-sm font-medium mb-1">รหัสผ่าน</label>
+                    <input type="password" id="password" required class="w-full bg-slate-800/50 border border-slate-700 text-white text-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-500" placeholder="••••••••">
+                </div>
+                
+                <div id="auth-error" class="text-red-400 text-xs text-center hidden"></div>
+
+                <button type="submit" id="auth-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 rounded-xl transition shadow-lg shadow-blue-600/20 flex items-center justify-center gap-2">
+                    <span id="auth-btn-text">เข้าสู่ระบบ</span>
+                    <div id="auth-loader" class="loader hidden border-white border-t-transparent"></div>
+                </button>
+            </form>
+
+            <div class="mt-6 text-center">
+                <p class="text-slate-400 text-sm">
+                    <span id="toggle-text">ยังไม่มีบัญชีใช่ไหม?</span>
+                    <button type="button" onclick="toggleAuthMode()" class="text-blue-400 hover:text-blue-300 font-medium ml-1 transition cursor-pointer">
+                        <span id="toggle-btn-text">ลงทะเบียน</span>
+                    </button>
+                </p>
+            </div>
+            
+            <div id="config-warning" class="mt-4 p-3 bg-yellow-500/20 border border-yellow-500/50 rounded-lg text-yellow-200 text-xs text-center hidden">
+                ⚠️ ยังไม่ได้ตั้งค่า Firebase Config<br>กรุณาแก้ไขไฟล์ index.html
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= ADD APP MODAL ================= -->
+    <div id="add-app-modal" class="fixed inset-0 z-40 flex items-center justify-center bg-black bg-opacity-50 hidden backdrop-blur-sm">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl transform transition-all scale-100">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-slate-800">เพิ่มแอปพลิเคชันใหม่</h3>
+                <button onclick="toggleModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="handleAddApp(event)" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">ชื่อแอปพลิเคชัน</label>
+                    <input type="text" id="app-name" required class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">รายละเอียด</label>
+                    <input type="text" id="app-desc" required class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">หมวดหมู่</label>
+                        <select id="app-category" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none">
+                            <option value="Office">Office</option>
+                            <option value="HR">HR</option>
+                            <option value="IT">IT</option>
+                            <option value="Finance">Finance</option>
+                            <option value="Business">Business</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">ไอคอน (Lucide Name)</label>
+                        <input type="text" id="app-icon" placeholder="e.g. mail" value="box" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none">
+                    </div>
+                </div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-lg font-medium transition flex justify-center items-center gap-2">
+                    <span id="add-btn-text">บันทึกข้อมูล</span>
+                    <div id="add-loader" class="loader hidden border-white border-t-transparent w-4 h-4"></div>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= MAIN DASHBOARD ================= -->
+    <div id="dashboard-container" class="flex-1 flex h-screen overflow-hidden hidden">
+        <!-- Sidebar -->
+        <aside id="sidebar" class="bg-slate-900 text-white w-64 flex-shrink-0 flex flex-col fixed h-full z-30 transform -translate-x-full lg:translate-x-0 lg:static sidebar-transition shadow-2xl">
+            <div class="h-16 flex items-center justify-center border-b border-slate-700 bg-slate-950">
+                <div class="flex items-center gap-2 font-bold text-xl tracking-wider">
+                    <i data-lucide="layout-grid" class="text-blue-500"></i>
+                    <span>NEXUS<span class="text-blue-500">PORTAL</span></span>
+                </div>
+            </div>
+            <div class="p-6 border-b border-slate-700 bg-slate-800/50">
+                <div class="flex items-center gap-4">
+                    <img id="user-avatar" src="" alt="User" class="w-12 h-12 rounded-full border-2 border-blue-500 bg-slate-700">
+                    <div class="overflow-hidden">
+                        <h3 class="font-semibold text-sm truncate w-32" id="user-name">Loading...</h3>
+                        <p class="text-xs text-slate-400">User</p>
+                    </div>
+                </div>
+            </div>
+            <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+                <a href="#" class="flex items-center gap-3 px-3 py-2.5 bg-blue-600 text-white rounded-lg transition shadow-lg shadow-blue-500/20">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                    <span class="font-medium">ภาพรวม</span>
+                </a>
+                <a href="#" class="flex items-center gap-3 px-3 py-2.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition">
+                    <i data-lucide="settings" class="w-5 h-5"></i>
+                    <span class="font-medium">ตั้งค่าระบบ</span>
+                </a>
+            </nav>
+            <div class="p-4 border-t border-slate-700 bg-slate-950">
+                <button onclick="handleLogout()" class="flex items-center justify-center gap-2 w-full py-2 text-sm text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                    <span>ออกจากระบบ</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <div class="flex-1 flex flex-col h-screen overflow-hidden relative">
+            <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 lg:px-8 z-10">
+                <div class="flex items-center gap-4">
+                    <button onclick="toggleSidebar()" class="lg:hidden p-2 text-gray-600 hover:bg-gray-100 rounded-lg">
+                        <i data-lucide="menu" class="w-6 h-6"></i>
+                    </button>
+                    <h1 class="text-xl font-bold text-slate-800 hidden md:block">Realtime Database Apps</h1>
+                </div>
+                <div class="flex items-center gap-3">
+                     <span class="flex h-3 w-3 relative">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
+                     </span>
+                     <span class="text-sm font-medium text-slate-600">Online</span>
+                </div>
+            </header>
+
+            <main class="flex-1 overflow-y-auto p-4 lg:p-8 no-scrollbar bg-slate-50 relative">
+                <!-- FAB for Add App -->
+                <button onclick="toggleModal()" class="fixed bottom-8 right-8 bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-full shadow-2xl z-30 transition transform hover:scale-110 flex items-center justify-center group">
+                    <i data-lucide="plus" class="w-6 h-6"></i>
+                    <span class="absolute right-full mr-3 bg-slate-800 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition whitespace-nowrap">เพิ่มแอปใหม่</span>
+                </button>
+
+                <div class="mb-6 flex items-center justify-between">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-800">รายการแอปพลิเคชัน</h2>
+                        <p class="text-sm text-slate-500">ดึงข้อมูลจาก Cloud Firestore</p>
+                    </div>
+                    <div id="loading-indicator" class="hidden text-blue-500 text-sm flex items-center gap-2">
+                        <div class="loader w-4 h-4 border-blue-500 border-t-transparent"></div> กำลังโหลด...
+                    </div>
+                </div>
+
+                <!-- Empty State -->
+                <div id="empty-state" class="hidden flex flex-col items-center justify-center py-12 text-center bg-white rounded-2xl border border-dashed border-slate-300">
+                    <div class="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-4">
+                        <i data-lucide="database" class="w-8 h-8 text-slate-400"></i>
+                    </div>
+                    <h3 class="text-lg font-medium text-slate-900">ยังไม่มีข้อมูลใน Database</h3>
+                    <p class="text-slate-500 max-w-sm mt-1 mb-6">เริ่มสร้างแอปพลิเคชันแรกของคุณโดยกดปุ่ม (+) ด้านล่างขวา</p>
+                    <button onclick="toggleModal()" class="px-4 py-2 bg-blue-50 text-blue-600 rounded-lg text-sm font-medium hover:bg-blue-100 transition">
+                        เพิ่มแอปแรก
+                    </button>
+                </div>
+
+                <div id="appGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    <!-- Apps will be loaded here from Firestore -->
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Firebase Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        //  ⚠️ CONFIGURATION SECTION ⚠️
+        // ==========================================
+        
+        let firebaseConfig;
+        
+        if (typeof __firebase_config !== 'undefined') {
+            firebaseConfig = JSON.parse(__firebase_config);
+        } else {
+            // User provided config (Github/Production)
+            firebaseConfig = {
+                apiKey: "AIzaSyDduDMq-DygGpczmFwOOBpVLrEU9z4vxoE",
+                authDomain: "lazy-app-6397e.firebaseapp.com",
+                projectId: "lazy-app-6397e",
+                storageBucket: "lazy-app-6397e.firebasestorage.app",
+                messagingSenderId: "306233949723",
+                appId: "1:306233949723:web:2e3df56b158bcbb66e82be"
+            };
+        }
+
+        // Initialize Firebase
+        let app, auth, db;
+        try {
+            app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+        } catch (e) {
+            console.error("Firebase Init Error:", e);
+            document.getElementById('config-warning').classList.remove('hidden');
+            // Hide loader if error
+            document.getElementById('global-loader').classList.add('fade-out');
+        }
+
+        const appId = 'my-enterprise-app'; 
+        let currentUser = null;
+        let unsubscribeApps = null;
+
+        // Auth Observer
+        if(auth) {
+            onAuthStateChanged(auth, (user) => {
+                // Hide global loader once Auth is checked
+                const loader = document.getElementById('global-loader');
+                if(loader && !loader.classList.contains('fade-out')) {
+                    setTimeout(() => loader.classList.add('fade-out'), 500); // Add slight delay for smoothness
+                }
+
+                if (user) {
+                    currentUser = user;
+                    showDashboard(user);
+                    loadApps();
+                } else {
+                    currentUser = null;
+                    showLogin();
+                    if (unsubscribeApps) unsubscribeApps();
+                }
+            });
+        } else {
+            // If auth failed to init, still hide loader
+            document.getElementById('global-loader').classList.add('fade-out');
+        }
+
+        // --- UI Functions ---
+        function showDashboard(user) {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('dashboard-container').classList.remove('hidden');
+            document.getElementById('user-name').innerText = user.email ? user.email.split('@')[0] : 'User';
+            document.getElementById('user-avatar').src = `https://api.dicebear.com/9.x/avataaars/svg?seed=${user.uid}`;
+            lucide.createIcons();
+        }
+
+        function showLogin() {
+            document.getElementById('login-screen').classList.remove('hidden');
+            document.getElementById('dashboard-container').classList.add('hidden');
+        }
+
+        // --- Firestore Logic ---
+        function loadApps() {
+            if(!db) return;
+            
+            const loading = document.getElementById('loading-indicator');
+            const grid = document.getElementById('appGrid');
+            const empty = document.getElementById('empty-state');
+            
+            loading.classList.remove('hidden');
+
+            // Optimizing: Added orderBy
+            const appsRef = collection(db, 'artifacts', appId, 'public', 'data', 'apps');
+            const q = query(appsRef, orderBy('createdAt', 'desc')); // Show newest first
+            
+            unsubscribeApps = onSnapshot(q, (snapshot) => {
+                loading.classList.add('hidden');
+                grid.innerHTML = "";
+                
+                if (snapshot.empty) {
+                    empty.classList.remove('hidden');
+                    return;
+                } else {
+                    empty.classList.add('hidden');
+                }
+
+                snapshot.forEach(doc => {
+                    const app = doc.data();
+                    const colors = {
+                        'HR': 'bg-pink-500', 'Office': 'bg-blue-500', 'IT': 'bg-indigo-500',
+                        'Finance': 'bg-cyan-600', 'Business': 'bg-green-500', 'Logistics': 'bg-orange-500'
+                    };
+                    const bg = colors[app.category] || 'bg-gray-500';
+                    
+                    const card = `
+                        <div class="group bg-white             border-top: 3px solid #3b82f6;
             width: 20px;
             height: 20px;
             animation: spin 1s linear infinite;
